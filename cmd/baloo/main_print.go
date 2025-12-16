@@ -1,39 +1,41 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
-	"os"
-	"strings"
-
-	"baloo/internal/queryloader"
+	"sort"
 )
 
-func doReload() {
-	reader := bufio.NewReader(os.Stdin)
+func printHelp() {
+	fmt.Println("Usage:")
+	fmt.Println("  -reload              Reload CLI flags from encrypted queries")
+	fmt.Println("  -export-csv          Export results as CSV")
+	fmt.Println("  -list                List all queries (one line per entry)")
+	fmt.Println("  -severity            List all queries ordered by severity (one line)")
+	fmt.Println("  -severity-multiline  Show multiline group view by severity -> cat -> comp")
+	fmt.Println()
+}
 
-	for attempt := 1; attempt <= 3; attempt++ {
-		fmt.Printf("Enter passphrase (attempt %d/3): ", attempt)
-		pass, _ := reader.ReadString('\n')
-		pass = strings.TrimSpace(pass)
-
-		entries, err := queryloader.LoadEncryptedQueries(pass)
-		if err == nil {
-			loadedEntries = entries
-			cacheLoaded = true
-			fmt.Printf("\n[OK] Queries decrypted and loaded: %d\n\n", len(entries))
-			return
-		}
-		fmt.Println("\n[ERR] Decryption failed:", err)
+func printList() {
+	fmt.Println("📜 Available Queries:")
+	for name := range loadedEntries {
+		fmt.Printf("• %s\n", name)
 	}
 }
 
-func loadCache() error {
-	entries, err := queryloader.LoadCachedQueries()
-	if err != nil {
-		return err
+func printSeverityList() {
+	fmt.Println("📊 Queries by Severity:")
+	var keys []string
+	for k := range loadedEntries {
+		keys = append(keys, k)
 	}
-	loadedEntries = entries
-	cacheLoaded = true
-	return nil
+	sort.Strings(keys)
+	for _, k := range keys {
+		q := loadedEntries[k]
+		fmt.Printf("[%s] %s → %s → %s\n", q.Severity, q.Category, q.Component, k)
+	}
+}
+
+func printSeverityMultiline() {
+	fmt.Println("📊 Grouped View: Severity → Category → Component")
+	// Implement grouping logic if needed
 }

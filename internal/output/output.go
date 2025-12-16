@@ -6,32 +6,26 @@ import (
 	"os"
 )
 
-func ToCSV(table []map[string]any, file string) {
-	f, _ := os.Create(file)
-	defer f.Close()
-	w := csv.NewWriter(f)
-	defer w.Flush()
-
-	if len(table) == 0 {
-		return
+func ExportCSV(filename string, headers []string, rows [][]string) error {
+	file, err := os.Create(filename)
+	if err != nil {
+		return err
 	}
-	headers := []string{}
-	for h := range table[0] {
-		headers = append(headers, h)
-	}
-	w.Write(headers)
+	defer file.Close()
 
-	for _, r := range table {
-		row := []string{}
-		for _, h := range headers {
-			row = append(row, fmt.Sprint(r[h]))
+	writer := csv.NewWriter(file)
+	defer writer.Flush()
+
+	if err := writer.Write(headers); err != nil {
+		return err
+	}
+
+	for _, row := range rows {
+		if err := writer.Write(row); err != nil {
+			return err
 		}
-		w.Write(row)
 	}
-}
 
-func ToTerminal(table []map[string]any) {
-	for _, r := range table {
-		fmt.Println(r)
-	}
+	fmt.Printf("✅ Exported to %s\n", filename)
+	return nil
 }

@@ -10,23 +10,22 @@ import (
 
 var version = "v1.0.8"
 
-var (
-    loadedEntries = map[string]queryloader.QueryEntry{}
-    cacheLoaded   = false
-)
+var loadedEntries map[string]queryloader.QueryEntry
 
 func main() {
     fmt.Printf("🐾 Baloo CLI (version %s)\n\n", version)
 
-    reload := flag.Bool("reload", false, "Reload encrypted queries")
-    list := flag.Bool("list", false, "List queries")
-    severity := flag.Bool("severity", false, "List by severity")
-    severityMulti := flag.Bool("severity-multiline", false, "Grouped severity view")
-    exportCSV := flag.Bool("export-csv", false, "Export CSV")
+    loadCache()
 
-    category := flag.String("category", "", "")
-    component := flag.String("component", "", "")
-    severityFilter := flag.String("severity-filter", "", "")
+    reload := flag.Bool("reload", false, "Reload encrypted queries")
+    list := flag.Bool("list", false, "List all queries (one line per entry)")
+    severity := flag.Bool("severity", false, "List all queries ordered by severity")
+    severityMultiline := flag.Bool("severity-multiline", false, "Show multiline group view by severity → category → component")
+
+    category := flag.String("category", "", "Filter queries by category")
+    component := flag.String("component", "", "Filter queries by component")
+    severityFilter := flag.String("severity-filter", "", "Filter queries by severity")
+    exportCSV := flag.Bool("export-csv", false, "Export results as CSV")
 
     flag.Parse()
 
@@ -35,23 +34,17 @@ func main() {
         return
     }
 
-    if !cacheLoaded {
-        if err := loadCache(); err != nil {
-            fmt.Println("[ERR] Queries not loaded — please run:")
-            fmt.Println("  ./baloo -reload")
-            return
-        }
-    }
-
     if *list {
         printList()
         return
     }
+
     if *severity {
         printSeverityList()
         return
     }
-    if *severityMulti {
+
+    if *severityMultiline {
         printSeverityMultiline()
         return
     }
@@ -61,16 +54,15 @@ func main() {
         return
     }
 
-    for name := range loadedEntries {
-        flag.Bool(name, false, loadedEntries[name].Description)
-    }
-    flag.Parse()
-
-    for name := range loadedEntries {
-        if f := flag.Lookup(name); f != nil && f.Value.String() == "true" {
-            runQuery(name, *exportCSV)
-            return
+    if flag.NArg() == 1 {
+        name := flag.Arg(0)
+        entry, ok := loadedEntries[name]
+        if !ok {
+            fmt.Fprintf(os.Stderr, "[ERR] Query not found: %s\n", name)
+            os.Exit(1)
         }
+        runQuery(name, entry)
+        return
     }
 
     printHelp()

@@ -4,38 +4,58 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
-	"fmt"
+	"encoding/base64"
+	"errors"
 	"io"
 )
 
-func EncryptAES(data []byte, key []byte) ([]byte, error) {
-	block, err := aes.NewCipher(key)
+func EncryptAES(plaintext, key string) (string, error) {
+	block, err := aes.NewCipher([]byte(key))
 	if err != nil {
-		return nil, err
+		return "", err
 	}
+
 	gcm, err := cipher.NewGCM(block)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
+
 	nonce := make([]byte, gcm.NonceSize())
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
-		return nil, err
+		return "", err
 	}
-	return gcm.Seal(nonce, nonce, data, nil), nil
+
+	ciphertext := gcm.Seal(nonce, nonce, []byte(plaintext), nil)
+	return base64.StdEncoding.EncodeToString(ciphertext), nil
 }
 
-func DecryptAES(data []byte, key []byte) ([]byte, error) {
-	block, err := aes.NewCipher(key)
+func DecryptAES(ciphertextB64, key string) (string, error) {
+	ciphertext, err := base64.StdEncoding.DecodeString(ciphertextB64)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
+
+	block, err := aes.NewCipher([]byte(key))
+	if err != nil {
+		return "", err
+	}
+
 	gcm, err := cipher.NewGCM(block)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-	ns := gcm.NonceSize()
-	if len(data) < ns {
-		return nil, fmt.Errorf("ciphertext too short")
+
+	if len(ciphertext) < gcm.NonceSize() {
+		return "", errors.New("ciphertext too short")
 	}
-	return gcm.Open(nil, data[:ns], data[ns:], nil)
+
+	nonce := ciphertext[:gcm.NonceSize()]
+	ciphertext = ciphertext[gcm.NonceSize():]
+
+	plaintext, err := gcm.Open(nil, nonce, ciphertext, nil)
+	if err != nil {
+		return "", err
+	}
+
+	return string(plaintext), nil
 }

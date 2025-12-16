@@ -2,35 +2,45 @@ package queryloader
 
 import (
     "encoding/json"
-    "errors"
     "fmt"
-    "baloo/internal/decrypt"
+    "os"
+    "path/filepath"
+
+    "github.com/your/module/internal/decrypt"
 )
 
 type QueryEntry struct {
-    Name     string `json:"name"`
-    Query    string `json:"query"`
-    Category string `json:"category"`
-    Component string `json:"component"`
-    Severity string `json:"severity"`
-    Tags     string `json:"tags"`
+    Name        string   `json:"name"`
+    Category    string   `json:"category"`
+    Component   string   `json:"component"`
+    Severity    string   `json:"severity"`
+    Tags        string   `json:"tags"`
+    Query       string   `json:"query"`
+    Description string   `json:"description"`
 }
 
-var LoadedEntries []QueryEntry
-
-func LoadEncryptedQueries(encPath string) error {
-    decrypted, err := decrypt.FromFile(encPath)
+func LoadEncryptedQueries(dir string) ([]QueryEntry, error) {
+    files, err := filepath.Glob(filepath.Join(dir, "*.json.enc"))
     if err != nil {
-        return fmt.Errorf("decrypt %s: %w", encPath, err)
+        return nil, err
     }
 
-    if err := json.Unmarshal(decrypted, &LoadedEntries); err != nil {
-        return fmt.Errorf("unmarshal %s: %w", encPath, err)
+    var entries []QueryEntry
+    for _, file := range files {
+        raw, err := decrypt.FromFile(file)
+        if err != nil {
+            fmt.Printf("[WARN] Skipped %s: %v\n", file, err)
+            continue
+        }
+
+        var group []QueryEntry
+        if err := json.Unmarshal(raw, &group); err != nil {
+            fmt.Printf("[WARN] Failed to unmarshal %s: %v\n", file, err)
+            continue
+        }
+
+        entries = append(entries, group...)
     }
 
-    if len(LoadedEntries) == 0 {
-        return errors.New("no queries loaded")
-    }
-
-    return nil
+    return entries, nil
 }

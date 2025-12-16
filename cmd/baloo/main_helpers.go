@@ -5,35 +5,37 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"baloo/internal/queryloader"
 )
 
 func doReload() {
-	reader := bufio.NewReader(os.Stdin)
-
+	fmt.Println("🔄 Reloading encrypted queries and config...")
 	for attempt := 1; attempt <= 3; attempt++ {
 		fmt.Printf("Enter passphrase (attempt %d/3): ", attempt)
-		pass, _ := reader.ReadString('\n')
-		pass = strings.TrimSpace(pass)
+		reader := bufio.NewReader(os.Stdin)
+		passphrase, _ := reader.ReadString('\n')
+		passphrase = strings.TrimSpace(passphrase)
 
-		entries, err := queryloader.LoadEncryptedQueries(pass)
-		if err == nil {
-			loadedEntries = entries
-			cacheLoaded = true
-			fmt.Printf("\n[OK] Queries decrypted and loaded: %d\n\n", len(entries))
+		start := time.Now()
+		ok := queryloader.LoadEncryptedQueries(passphrase)
+		if ok {
+			elapsed := time.Since(start)
+			fmt.Printf("\n[OK] Queries decrypted and loaded in %s\n", elapsed)
+			saveCache()
 			return
 		}
-		fmt.Println("\n[ERR] Decryption failed:", err)
+		fmt.Println("\n[ERR] Decryption failed.")
 	}
+	fmt.Println("❌ Max attempts reached. Aborting.")
+	os.Exit(1)
 }
 
-func loadCache() error {
-	entries, err := queryloader.LoadCachedQueries()
-	if err != nil {
-		return err
-	}
-	loadedEntries = entries
-	cacheLoaded = true
-	return nil
+func loadCache() {
+	loadedEntries = queryloader.GetLoadedEntries()
+}
+
+func saveCache() {
+	// Optionally save state or refresh timestamp
 }

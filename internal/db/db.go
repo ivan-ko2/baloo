@@ -2,42 +2,49 @@ package db
 
 import (
 	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
 
 	_ "github.com/lib/pq"
 )
 
-type Config struct {
-	DSN string
+type DBConfig struct {
+	Host     string `json:"host"`
+	Port     int    `json:"port"`
+	User     string `json:"user"`
+	Password string `json:"password"`
+	DBName   string `json:"dbname"`
+	SSLMode  string `json:"sslmode"`
 }
 
-func LoadConfig(path string) (*Config, error) {
-	return &Config{DSN: ""}, nil
+func Connect(config DBConfig) (*sql.DB, error) {
+	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s",
+		config.Host, config.Port, config.User, config.Password, config.DBName, config.SSLMode)
+
+	return sql.Open("postgres", dsn)
 }
 
-func Connect(cfg *Config) (*sql.DB, error) {
-	return sql.Open("postgres", cfg.DSN)
-}
-
-func RunQuery(db *sql.DB, q string) (*sql.Rows, error) {
-	return db.Query(q)
-}
-
-func RowsToTable(rows *sql.Rows) ([]map[string]any, error) {
-	defer rows.Close()
-	cols, _ := rows.Columns()
-	res := []map[string]any{}
-	for rows.Next() {
-		vals := make([]any, len(cols))
-		ptrs := make([]any, len(cols))
-		for i := range vals {
-			ptrs[i] = &vals[i]
-		}
-		rows.Scan(ptrs...)
-		row := map[string]any{}
-		for i, c := range cols {
-			row[c] = vals[i]
-		}
-		res = append(res, row)
+func LoadConfigFromJSON(data []byte) (DBConfig, error) {
+	var config DBConfig
+	if err := json.Unmarshal(data, &config); err != nil {
+		return DBConfig{}, err
 	}
-	return res, nil
+	return config, nil
+}
+
+func LoadConfigFromFile(filePath string) (DBConfig, error) {
+	data, err := os.ReadFile(filePath)
+	if err != nil {
+		return DBConfig{}, err
+	}
+	return LoadConfigFromJSON(data)
+}
+
+func ValidateConfig(config DBConfig) error {
+	if config.Host == "" || config.User == "" || config.Password == "" || config.DBName == "" {
+		return errors.New("missing required database config fields")
+	}
+	return nil
 }
