@@ -8,11 +8,11 @@ import (
 )
 
 func FromFile(path, passphrase string) ([]byte, error) {
-	encData, err := os.ReadFile(path)
+	ciphertext, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("read file: %w", err)
+		return nil, fmt.Errorf("read file failed: %w", err)
 	}
-	return DecryptAES(encData, passphrase)
+	return DecryptAES(ciphertext, passphrase)
 }
 
 func DecryptAES(cipherData []byte, passphrase string) ([]byte, error) {
@@ -21,23 +21,21 @@ func DecryptAES(cipherData []byte, passphrase string) ([]byte, error) {
 
 	block, err := aes.NewCipher(key)
 	if err != nil {
-		return nil, fmt.Errorf("new cipher: %w", err)
+		return nil, fmt.Errorf("new cipher failed: %w", err)
 	}
-
 	aesgcm, err := cipher.NewGCM(block)
 	if err != nil {
-		return nil, fmt.Errorf("new gcm: %w", err)
+		return nil, fmt.Errorf("new GCM failed: %w", err)
 	}
 
 	nonceSize := aesgcm.NonceSize()
 	if len(cipherData) < nonceSize {
-		return nil, fmt.Errorf("ciphertext too short")
+		return nil, fmt.Errorf("cipher data too short")
 	}
-
 	nonce, ciphertext := cipherData[:nonceSize], cipherData[nonceSize:]
 	plain, err := aesgcm.Open(nil, nonce, ciphertext, nil)
 	if err != nil {
-		return nil, fmt.Errorf("gcm open: %w", err)
+		return nil, fmt.Errorf("gcm open failed: %w", err)
 	}
 	return plain, nil
 }

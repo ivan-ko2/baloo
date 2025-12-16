@@ -12,14 +12,12 @@ import (
 type QueryEntry struct {
     Name        string            `json:"name"`
     Description string            `json:"description"`
-    Tags        map[string]any    `json:"tags"` 
+    Tags        map[string]any    `json:"tags"`
     Queries     []string          `json:"queries"`
 }
 
 type RawQueryFile map[string]map[string][]QueryEntry
 
-// LoadEncryptedQueries decrypts all .json.enc query files in the "queries" folder
-// using the provided passphrase, and returns a flattened map of query name → QueryEntry.
 func LoadEncryptedQueries(passphrase string) (map[string]QueryEntry, error) {
     dir := "queries"
     all := make(map[string]QueryEntry)
@@ -32,31 +30,43 @@ func LoadEncryptedQueries(passphrase string) (map[string]QueryEntry, error) {
         return nil, errors.New("no encrypted query files found")
     }
 
-    for _, file := range files {
-        plain, err := decrypt.FromFile(file, passphrase)
-        if err != nil {
-            return nil, fmt.Errorf("decrypt %s: %w", file, err)
+    for _, f := range files {
+        decrypted, derr := decrypt.FromFile(f, passphrase)
+        if derr != nil {
+            return nil, fmt.Errorf("decrypt %s: %w", f, derr)
         }
-
         var raw RawQueryFile
-        if err := json.Unmarshal(plain, &raw); err != nil {
-            return nil, fmt.Errorf("unmarshal %s: %w", file, err)
+        if err := json.Unmarshal(decrypted, &raw); err != nil {
+            return nil, fmt.Errorf("unmarshal %s: %w", f, err)
         }
 
-        for _, category := range raw {
-            for _, group := range category {
-                for _, entry := range group {
-                    if entry.Name == "" {
+        for _, categories := range raw {
+            for _, group := range categories {
+                for _, e := range group {
+                    if e.Name == "" {
                         continue
                     }
-                    all[entry.Name] = entry
+                    all[e.Name] = e
                 }
             }
         }
     }
 
     if len(all) == 0 {
-        return nil, errors.New("no query entries loaded")
+        return nil, errors.New("no query definitions loaded")
     }
+
     return all, nil
+}
+
+func MarshalFull(entries map[string]QueryEntry) ([]byte, error) {
+    return json.MarshalIndent(entries, "", "  ")
+}
+
+func UnmarshalFull(data []byte) (map[string]QueryEntry, error) {
+    var m map[string]QueryEntry
+    if err := json.Unmarshal(data, &m); err != nil {
+        return nil, err
+    }
+    return m, nil
 }

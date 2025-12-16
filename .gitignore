@@ -3,6 +3,32 @@
 /**/*.exe
 /**/*.com
 /**/*.dll
+/**/*.so
+/**/*.dylib
+
+# State + output
+/state/
+/output/
+
+# Encrypted local plaintext (never commit!)
+/queries/*.json
+/config/*.json
+
+# Tools binaries
+/tools/encrypt/*.exe
+/tools/decrypt/*.exe
+
+# Vendor dependencies
+/vendor/
+
+# OS & editor temp
+.DS_Store
+Thumbs.db
+*.swp
+/baloo
+/**/*.exe
+/**/*.com
+/**/*.dll
 
 # State files
 /state/

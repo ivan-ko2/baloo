@@ -2,56 +2,36 @@ package db
 
 import (
 	"database/sql"
-	"encoding/json"
 	"fmt"
-	"os"
-
-	"baloo/internal/decrypt"
-
 	_ "github.com/lib/pq"
+	"strings"
 )
 
+// Config holds the database connection parameters
 type Config struct {
-	Host     string `json:"host"`
-	Port     int    `json:"port"`
-	User     string `json:"user"`
-	Password string `json:"password"`
-	DBName   string `json:"dbname"`
-	SSLMode  string `json:"sslmode"`
+	Host     string
+	Port     int
+	User     string
+	Password string
+	DBName   string
+	SSLMode  string
 }
 
-func LoadEncryptedConfig(path, key string) (*Config, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	plain, err := decrypt.DecryptAES(data, key)
-	if err != nil {
-		return nil, err
-	}
-	var cfg Config
-	if err := json.Unmarshal(plain, &cfg); err != nil {
-		return nil, err
-	}
-	return &cfg, nil
-}
-
-func Connect(cfg *Config) (*sql.DB, error) {
-	dsn := fmt.Sprintf(
+// Connect opens a connection to the database using the provided config
+func Connect(cfg Config) (*sql.DB, error) {
+	connStr := fmt.Sprintf(
 		"host=%s port=%d user=%s password=%s dbname=%s sslmode=%s",
 		cfg.Host, cfg.Port, cfg.User, cfg.Password, cfg.DBName, cfg.SSLMode,
 	)
-	dbConn, err := sql.Open("postgres", dsn)
-	if err != nil {
-		return nil, err
-	}
-	return dbConn, dbConn.Ping()
+	return sql.Open("postgres", connStr)
 }
 
-func RunQuery(conn *sql.DB, sqlText string) (*sql.Rows, error) {
-	return conn.Query(sqlText)
+// RunQuery executes a SQL query and returns the resulting rows
+func RunQuery(db *sql.DB, query string) (*sql.Rows, error) {
+	return db.Query(query)
 }
 
+// RowsToTable converts sql.Rows to a slice of maps for output formatting
 func RowsToTable(rows *sql.Rows) ([]map[string]any, error) {
 	defer rows.Close()
 	cols, err := rows.Columns()
@@ -59,16 +39,18 @@ func RowsToTable(rows *sql.Rows) ([]map[string]any, error) {
 		return nil, err
 	}
 
-	table := []map[string]any{}
+	var table []map[string]any
 	for rows.Next() {
 		values := make([]any, len(cols))
-		ptrs := make([]any, len(cols))
+		pointers := make([]any, len(cols))
 		for i := range values {
-			ptrs[i] = &values[i]
+			pointers[i] = &values[i]
 		}
-		if err := rows.Scan(ptrs...); err != nil {
+
+		if err := rows.Scan(pointers...); err != nil {
 			return nil, err
 		}
+
 		row := make(map[string]any)
 		for i, col := range cols {
 			row[col] = values[i]
