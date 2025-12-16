@@ -2,60 +2,42 @@ package db
 
 import (
 	"database/sql"
-	"fmt"
+
 	_ "github.com/lib/pq"
-	"strings"
 )
 
-// Config holds the database connection parameters
 type Config struct {
-	Host     string
-	Port     int
-	User     string
-	Password string
-	DBName   string
-	SSLMode  string
+	DSN string
 }
 
-// Connect opens a connection to the database using the provided config
-func Connect(cfg Config) (*sql.DB, error) {
-	connStr := fmt.Sprintf(
-		"host=%s port=%d user=%s password=%s dbname=%s sslmode=%s",
-		cfg.Host, cfg.Port, cfg.User, cfg.Password, cfg.DBName, cfg.SSLMode,
-	)
-	return sql.Open("postgres", connStr)
+func LoadConfig(path string) (*Config, error) {
+	return &Config{DSN: ""}, nil
 }
 
-// RunQuery executes a SQL query and returns the resulting rows
-func RunQuery(db *sql.DB, query string) (*sql.Rows, error) {
-	return db.Query(query)
+func Connect(cfg *Config) (*sql.DB, error) {
+	return sql.Open("postgres", cfg.DSN)
 }
 
-// RowsToTable converts sql.Rows to a slice of maps for output formatting
+func RunQuery(db *sql.DB, q string) (*sql.Rows, error) {
+	return db.Query(q)
+}
+
 func RowsToTable(rows *sql.Rows) ([]map[string]any, error) {
 	defer rows.Close()
-	cols, err := rows.Columns()
-	if err != nil {
-		return nil, err
-	}
-
-	var table []map[string]any
+	cols, _ := rows.Columns()
+	res := []map[string]any{}
 	for rows.Next() {
-		values := make([]any, len(cols))
-		pointers := make([]any, len(cols))
-		for i := range values {
-			pointers[i] = &values[i]
+		vals := make([]any, len(cols))
+		ptrs := make([]any, len(cols))
+		for i := range vals {
+			ptrs[i] = &vals[i]
 		}
-
-		if err := rows.Scan(pointers...); err != nil {
-			return nil, err
+		rows.Scan(ptrs...)
+		row := map[string]any{}
+		for i, c := range cols {
+			row[c] = vals[i]
 		}
-
-		row := make(map[string]any)
-		for i, col := range cols {
-			row[col] = values[i]
-		}
-		table = append(table, row)
+		res = append(res, row)
 	}
-	return table, nil
+	return res, nil
 }

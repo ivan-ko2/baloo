@@ -4,60 +4,34 @@ import (
 	"encoding/csv"
 	"fmt"
 	"os"
-	"sort"
-	"strings"
 )
 
-func ToCSV(table []map[string]any, filename string) error {
+func ToCSV(table []map[string]any, file string) {
+	f, _ := os.Create(file)
+	defer f.Close()
+	w := csv.NewWriter(f)
+	defer w.Flush()
+
 	if len(table) == 0 {
-		return fmt.Errorf("no rows")
+		return
 	}
-
-	file, err := os.Create(filename)
-	if err != nil {
-		return err
+	headers := []string{}
+	for h := range table[0] {
+		headers = append(headers, h)
 	}
-	defer file.Close()
+	w.Write(headers)
 
-	writer := csv.NewWriter(file)
-	defer writer.Flush()
-
-	keys := []string{}
-	for k := range table[0] {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	writer.Write(keys)
-
-	for _, row := range table {
-		rec := []string{}
-		for _, k := range keys {
-			rec = append(rec, fmt.Sprint(row[k]))
+	for _, r := range table {
+		row := []string{}
+		for _, h := range headers {
+			row = append(row, fmt.Sprint(r[h]))
 		}
-		writer.Write(rec)
+		w.Write(row)
 	}
-
-	return nil
 }
 
 func ToTerminal(table []map[string]any) {
-	if len(table) == 0 {
-		fmt.Println("(no rows)")
-		return
-	}
-
-	keys := []string{}
-	for k := range table[0] {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-
-	fmt.Println(strings.Join(keys, "\t"))
-	for _, row := range table {
-		line := []string{}
-		for _, k := range keys {
-			line = append(line, fmt.Sprint(row[k]))
-		}
-		fmt.Println(strings.Join(line, "\t"))
+	for _, r := range table {
+		fmt.Println(r)
 	}
 }

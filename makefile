@@ -4,8 +4,8 @@ QUERY_DIR=queries
 CONFIG_DIR=config
 VERSION ?= $(shell grep -o 'version = ".*"' cmd/baloo/main.go | sed -E 's/version = "(.*)"/\1/' || git describe --tags --always 2>/dev/null || echo "v0.1.0")
 
-ENCRYPT_TOOL=tools/encrypt/main.go
-DECRYPT_TOOL=tools/decrypt/main.go
+ENCRYPT_TOOL=tools/encryptor/main.go
+DECRYPT_TOOL=tools/decryptor/main.go
 
 .PHONY: help version build build-linux build-linux-arm build-macos-amd build-macos-arm build-windows clean encrypt-queries decrypt-queries encrypt-config decrypt-config link-binaries
 

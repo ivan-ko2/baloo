@@ -9,23 +9,24 @@ import (
 )
 
 var version = "v1.0.8"
-var cachePath = "state/queries_cache.json.enc"
 
-var loadedEntries = map[string]queryloader.QueryEntry{}
+var (
+    loadedEntries = map[string]queryloader.QueryEntry{}
+    cacheLoaded   = false
+)
 
 func main() {
     fmt.Printf("🐾 Baloo CLI (version %s)\n\n", version)
 
-    // core CLI flags
     reload := flag.Bool("reload", false, "Reload encrypted queries")
-    exportCSV := flag.Bool("export-csv", false, "Export results as CSV")
-    list := flag.Bool("list", false, "List all queries")
-    severityList := flag.Bool("severity", false, "List queries ordered by severity")
-    severityMulti := flag.Bool("severity-multiline", false, "Show multiline severity grouping")
+    list := flag.Bool("list", false, "List queries")
+    severity := flag.Bool("severity", false, "List by severity")
+    severityMulti := flag.Bool("severity-multiline", false, "Grouped severity view")
+    exportCSV := flag.Bool("export-csv", false, "Export CSV")
 
-    categoryFilter := flag.String("category", "", "Filter by category")
-    componentFilter := flag.String("component", "", "Filter by component")
-    severityFilter := flag.String("severity-filter", "", "Filter by severity")
+    category := flag.String("category", "", "")
+    component := flag.String("component", "", "")
+    severityFilter := flag.String("severity-filter", "", "")
 
     flag.Parse()
 
@@ -34,31 +35,19 @@ func main() {
         return
     }
 
-    // load cache
-    if err := loadCache(); err != nil {
-        fmt.Println("[ERR] Cache load failed:", err)
-        fmt.Println("Please run:\n  ./baloo -reload")
-        return
-    }
-
-    // register dynamic flags for each query
-    for name, entry := range loadedEntries {
-        flag.Bool(name, false, entry.Description)
-        _ = entry
-    }
-    flag.Parse()
-
-    // no args defaults to help
-    if len(os.Args) == 1 {
-        printHelp()
-        return
+    if !cacheLoaded {
+        if err := loadCache(); err != nil {
+            fmt.Println("[ERR] Queries not loaded — please run:")
+            fmt.Println("  ./baloo -reload")
+            return
+        }
     }
 
     if *list {
         printList()
         return
     }
-    if *severityList {
+    if *severity {
         printSeverityList()
         return
     }
@@ -67,16 +56,18 @@ func main() {
         return
     }
 
-    // filter-based execution
-    if *categoryFilter != "" || *componentFilter != "" || *severityFilter != "" {
-        runFiltered(*categoryFilter, *componentFilter, *severityFilter, *exportCSV)
+    if *category != "" || *component != "" || *severityFilter != "" {
+        runFiltered(*category, *component, *severityFilter, *exportCSV)
         return
     }
 
-    // look for a specific named query
     for name := range loadedEntries {
-        f := flag.Lookup(name)
-        if f != nil && f.Value.String() == "true" {
+        flag.Bool(name, false, loadedEntries[name].Description)
+    }
+    flag.Parse()
+
+    for name := range loadedEntries {
+        if f := flag.Lookup(name); f != nil && f.Value.String() == "true" {
             runQuery(name, *exportCSV)
             return
         }
