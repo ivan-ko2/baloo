@@ -1,0 +1,24 @@
+# Go build
+/baloo
+/**/*.exe
+/**/*.com
+/**/*.dll
+
+# State files
+/state/
+
+# Encrypted JSON config
+/config/*.json
+/queries/*.json
+
+# Tools build
+/tools/encrypt/*.exe
+/tools/decrypt/*.exe
+
+# Output folders
+/output/
+
+# OS & editor temp files
+.DS_Store
+Thumbs.db
+*.swp
